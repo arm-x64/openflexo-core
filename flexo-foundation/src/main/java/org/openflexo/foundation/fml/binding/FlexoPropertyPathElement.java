@@ -63,6 +63,7 @@ import org.openflexo.foundation.fml.FlexoConceptInstanceRole;
 import org.openflexo.foundation.fml.FlexoProperty;
 import org.openflexo.foundation.fml.FlexoRole;
 import org.openflexo.foundation.fml.rt.FlexoConceptInstance;
+import org.openflexo.foundation.fml.rt.FlexoConceptInstance.FlexoConceptInstanceImpl.SuperReference;
 import org.openflexo.pamela.annotations.ImplementationClass;
 import org.openflexo.pamela.annotations.ModelEntity;
 
@@ -159,10 +160,14 @@ public interface FlexoPropertyPathElement<P extends FlexoProperty<?>> extends FM
 				return flexoConceptInstance.getFlexoConcept().getOwner().getAccessibleProperty(flexoProperty.getName());
 			}*/
 
-			if (getProperty() == null || flexoConceptInstance == null || flexoConceptInstance.getFlexoConcept() == null) {
+			return getEffectiveProperty(flexoConceptInstance == null ? null : flexoConceptInstance.getFlexoConcept());
+		}
+
+		private FlexoProperty<?> getEffectiveProperty(FlexoConcept conceptualLevel) {
+			if (getProperty() == null || conceptualLevel == null) {
 				return null;
 			}
-			return flexoConceptInstance.getFlexoConcept().getAccessibleProperty(getProperty().getName());
+			return conceptualLevel.getAccessibleProperty(getProperty().getName());
 		}
 
 		@Override
@@ -183,6 +188,10 @@ public interface FlexoPropertyPathElement<P extends FlexoProperty<?>> extends FM
 		@Override
 		public Object getBindingValue(Object target, BindingEvaluationContext context)
 				throws TypeMismatchException, NullReferenceException, InvocationTargetTransformException {
+			SuperReference superReference = target instanceof SuperReference ? (SuperReference) target : null;
+			if (superReference != null) {
+				target = superReference.getInstance();
+			}
 			if (target instanceof FlexoConceptInstance) {
 				FlexoConceptInstance flexoConceptInstance = (FlexoConceptInstance) target;
 
@@ -190,11 +199,11 @@ public interface FlexoPropertyPathElement<P extends FlexoProperty<?>> extends FM
 					return null;
 				}
 
-				// We have to first lookup the exact property to be executed
-				// This is where the dynamic binding is evaluated
-				// effectiveProperty might not be the property to be executed, if supplied flexoConceptInstance
-				// definition override flexoProperty
-				FlexoProperty<?> effectiveProperty = getEffectiveProperty(flexoConceptInstance);
+				// Ordinary reads dispatch on the instance's concept. A super read uses the same instance, but starts
+				// the property lookup at the conceptual level named by super, not at an override in a child concept.
+				FlexoConcept conceptualLevel = superReference == null ? flexoConceptInstance.getFlexoConcept()
+						: superReference.getSuperConcept();
+				FlexoProperty<?> effectiveProperty = getEffectiveProperty(conceptualLevel);
 
 				if (effectiveProperty == null) {
 					logger.warning("Cannot find property " + getProperty() + " in " + flexoConceptInstance);
