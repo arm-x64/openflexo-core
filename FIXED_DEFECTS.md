@@ -2247,3 +2247,15 @@ first applied to the VirtualModel itself.
 its place (the 'virtualModelInstance' binding recommended on a role). The end-to-end test of openflexo-vscode no longer relies on these
 warnings: it types a mistake in the buffer, awaits its error, removes it and awaits the diagnostics of the restored text. Removing the
 warnings revealed a listener leak of the validation reports, fixed in PAMELA (`PAMELA-D-10`).
+
+### CORE-D-109 — `DefaultFlexoServiceManager` ignores its directory-watching flag  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#169](https://github.com/openflexo-team/openflexo-core/issues/169)
+
+**Cause.** The default service factory always enabled directory watching, irrespective of the constructor argument.
+
+**Fix.** Forward the requested flag. Test fixtures that explicitly rely on filesystem watching now request it. The standalone
+language server still keeps its separate service factory to disable metadata alongside directory watching.
+
+**Regression test.** `TestDirectoryWatchingFlag` verifies that the disabled service does not start a watcher in a real
+temporary resource center, and that enabling the setting is forwarded.

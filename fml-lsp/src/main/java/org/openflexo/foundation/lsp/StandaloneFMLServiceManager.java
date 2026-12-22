@@ -10,7 +10,7 @@ import org.openflexo.foundation.resource.FlexoResourceCenterService;
  * registers the {@link LSPService}:
  * <ul>
  * <li>no directory watching: a watcher would reload a resource in its own thread, outside the model thread of the server, whenever the
- * client saves a file. {@link DefaultFlexoServiceManager} ignores its flag and always watches (CORE-D-109), hence the override;</li>
+ * client saves a file;</li>
  * <li>no undo: nothing is ever undone here, and every edit of every analysis would otherwise pile up in one recording that is never
  * closed;</li>
  * <li>no {@code .metadata} file written: the resource centers read those they find but keep what they compute in memory, so that the
@@ -35,6 +35,6 @@ public class StandaloneFMLServiceManager extends DefaultFlexoServiceManager {
 
 	@Override
 	protected FlexoResourceCenterService createResourceCenterService(boolean enableDirectoryWatching) {
-		return DefaultResourceCenterService.getNewInstance(false, false, false);
+		return DefaultResourceCenterService.getNewInstance(enableDirectoryWatching, false, false);
 	}
 }

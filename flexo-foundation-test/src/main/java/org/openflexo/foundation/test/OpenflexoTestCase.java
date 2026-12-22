@@ -242,7 +242,8 @@ public abstract class OpenflexoTestCase {
 		if (testResourceCenterDirectory != null && testResourceCenterDirectory.exists()) {
 			previousResourceCenterDirectoryToRemove = testResourceCenterDirectory;
 		}
-		serviceManager = new DefaultFlexoServiceManager(null, false, true) {
+		// Tests using copyIntoResourceCenter and performDirectoryWatchingNow need an active watcher.
+		serviceManager = new DefaultFlexoServiceManager(null, true, true) {
 
 			@Override
 			protected LocalizationService createLocalizationService(String relativePath) {
