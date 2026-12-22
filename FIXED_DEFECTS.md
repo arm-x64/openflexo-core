@@ -2247,3 +2247,20 @@ first applied to the VirtualModel itself.
 its place (the 'virtualModelInstance' binding recommended on a role). The end-to-end test of openflexo-vscode no longer relies on these
 warnings: it types a mistake in the buffer, awaits its error, removes it and awaits the diagnostics of the restored text. Removing the
 warnings revealed a listener leak of the validation reports, fixed in PAMELA (`PAMELA-D-10`).
+
+---
+
+## FML-script
+
+### CORE-D-110 — fml-cli tests intermittently fail on `~/.jreadline_history`  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#170](https://github.com/openflexo-team/openflexo-core/issues/170)
+
+**Cause.** Constructing an interpreter loaded JReadLine's persistent history even for scripts and tests. The library rewrites it at JVM
+shutdown by deleting the file before recreating it. Another test JVM could open the file during that gap.
+
+**Fix.** Construct the console only when starting an interactive session or explicitly accessing the console. Script execution and shutdown
+without a console do not touch JReadLine history; interactive readline and its history settings are unchanged.
+
+**Regression test.** `TestScriptFailureReporting.scriptDoesNotOpenConsoleHistory` supplies a directory as the history path so any
+attempt to read it as a file fails deterministically, then runs a script and stops the interpreter.

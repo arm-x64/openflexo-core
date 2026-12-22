@@ -23,6 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.util.List;
 
 import org.jboss.jreadline.complete.CompleteOperation;
@@ -48,7 +49,7 @@ public class CommandInterpreter extends AbstractCommandInterpreter {
 	private Console console;
 	private ConsoleCommand consoleCommand;
 
-	private DataInputStream inStream;
+	private final DataInputStream inStream;
 
 	/**
 	 * Create a new command interpreter attached to the passed in streams.
@@ -59,7 +60,6 @@ public class CommandInterpreter extends AbstractCommandInterpreter {
 			throws IOException {
 
 		super(serviceManager, out, err, workingDirectory);
-		console = new Console();
 
 		if (in instanceof DataInputStream) {
 			inStream = (DataInputStream) in;
@@ -67,6 +67,15 @@ public class CommandInterpreter extends AbstractCommandInterpreter {
 		else {
 			inStream = new DataInputStream(in);
 		}
+
+	}
+
+	/** JReadline may load and later rewrite a user's history file; only interactive use needs a console. */
+	private synchronized void initializeConsole() throws IOException {
+		if (console != null) {
+			return;
+		}
+		console = new Console();
 
 		consoleCommand = new ConsoleCommand(console) {
 
@@ -188,6 +197,7 @@ public class CommandInterpreter extends AbstractCommandInterpreter {
 		// DataInputStream dis = inStream;
 		// String lineData;
 
+		initializeConsole();
 		super.start();
 
 		ConsoleOutput line;
@@ -298,6 +308,9 @@ public class CommandInterpreter extends AbstractCommandInterpreter {
 	public void stop() {
 		System.out.println("Exiting command interpreter");
 		isStopping = true;
+		if (console == null) {
+			return;
+		}
 		try {
 			console.stop();
 		} catch (IOException e) {
@@ -305,11 +318,28 @@ public class CommandInterpreter extends AbstractCommandInterpreter {
 		}
 	}
 
+	/**
+	 * Return the interactive console, initializing it on first use.
+	 *
+	 * @throws UncheckedIOException if JReadline cannot initialize the console
+	 */
 	public Console getConsole() {
+		try {
+			initializeConsole();
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException("Cannot initialize the FML console", e);
+		}
 		return console;
 	}
 
+	/**
+	 * Return the console command, initializing the interactive console if needed.
+	 *
+	 * @throws UncheckedIOException if JReadline cannot initialize the console
+	 */
 	public ConsoleCommand getConsoleCommand() {
+		getConsole();
 		return consoleCommand;
 	}
 

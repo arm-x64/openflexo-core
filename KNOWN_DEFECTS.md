@@ -644,25 +644,6 @@ script) read each other's output, or an empty one; a command run by `execute` cl
 
 ---
 
-### CORE-D-110 — fml-cli tests fail now and then on `~/.jreadline_history`, and write into the home folder of the user  ·  `TODO`
-
-**GitHub:** [openflexo-team/openflexo-core#170](https://github.com/openflexo-team/openflexo-core/issues/170)
-
-**Symptom (seen 2026-12-18, branch 3.0).** `TestFMLErrorKinds.bareNewOfAModelConcept` (fml-cli-test) failed once with
-`java.io.FileNotFoundException: ~/.jreadline_history (No such file or directory)` in `CommandInterpreter.<init>`; the same test passed in
-the runs before and after. Every `CommandInterpreter` also reads and rewrites the history file of the console in the home folder of the user.
-
-**Verified.** The stack: `new Console()` in `CommandInterpreter.<init>` builds a jreadline `FileHistory`, whose `readFile` checks that the file
-exists, then opens it. jreadline 0.20 (disassembled) writes the history in a shutdown hook by deleting the file and writing it again. The
-`test` task runs 4 test JVMs at once (`maxParallelForks = 4`, build plugin): a JVM that ends deletes the file between the check and the open of
-another one. Not reproduced on demand.
-
-**How to reproduce.** Run fml-cli-test several times (`cleanTest test`): a test that creates a `CommandInterpreter` fails now and then.
-
-**Lead.** Disable the persistent history of jreadline in `CommandInterpreter` when no terminal is attached, or always in tests
-(`Settings.getInstance().setHistoryPersistent(false)` / `setHistoryDisabled(true)`, already tried in `TestJReadLine`), which also stops the
-tests writing into the home folder.
-
 ## Resources: unloading and deletion
 
 `CORE-D-21`, `CORE-D-22` and `CORE-D-23` were found and fixed together; `CORE-D-24` is what the same measurement left open. `CORE-D-27`

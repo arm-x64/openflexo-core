@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 
+import org.jboss.jreadline.console.settings.Settings;
 import org.junit.Test;
 import org.openflexo.foundation.fml.rt.error.FMLAssertionError;
 import org.openflexo.foundation.fml.cli.command.FMLCommandExecutionException;
@@ -151,6 +152,33 @@ public class TestScriptFailureReporting extends FMLScriptParserTestCase {
 		assertTrue(failure.getMessage(), failure.getMessage().startsWith("Line 2: Script file not found: "));
 		assertTrue(failure.getMessage(), failure.getMessage().contains("Missing.fmlscript"));
 		assertTrue(out.toString(), !out.toString().contains("not found"));
+	}
+
+	@Test
+	public void scriptDoesNotOpenConsoleHistory() throws Exception {
+		Settings settings = Settings.getInstance();
+		File previousHistory = settings.getHistoryFile();
+		boolean previousPersistence = settings.isHistoryPersistent();
+		boolean previousReadInputrc = settings.doReadInputrc();
+		File historyDirectory = Files.createTempDirectory("UnreadableJReadlineHistory").toFile();
+		try {
+			// FileHistory cannot read this directory as a file, even when running with elevated permissions.
+			settings.setHistoryFile(historyDirectory);
+			settings.setHistoryPersistent(true);
+			settings.setReadInputrc(false);
+
+			CommandInterpreter interpreter = newInterpreter();
+			assertEquals(LaunchHeadlessFMLCLI.EXIT_SUCCESS,
+					LaunchHeadlessFMLCLI.runScript(interpreter, scriptFile("TopLevelReturn.fmlscript")));
+			interpreter.stop();
+			assertTrue(out.toString(), out.toString().contains("Returned 2"));
+		}
+		finally {
+			settings.setHistoryFile(previousHistory);
+			settings.setHistoryPersistent(previousPersistence);
+			settings.setReadInputrc(previousReadInputrc);
+			Files.delete(historyDirectory.toPath());
+		}
 	}
 
 	@Test
