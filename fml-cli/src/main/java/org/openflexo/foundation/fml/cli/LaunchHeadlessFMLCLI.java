@@ -209,8 +209,6 @@ public class LaunchHeadlessFMLCLI {
 				centerService.addToResourceCenters(center);
 			}
 
-			Settings.getInstance().setReadInputrc(false);
-
 			CommandInterpreter ci = new CommandInterpreter(serviceManager, System.in, System.out, System.err,
 					new File(System.getProperty("user.dir")));
 
@@ -218,6 +216,7 @@ public class LaunchHeadlessFMLCLI {
 				return runScript(ci, new File(options.scriptPath));
 			}
 
+			Settings.getInstance().setReadInputrc(false);
 			ci.start();
 			System.out.println("Exiting application...");
 			return EXIT_SUCCESS;
