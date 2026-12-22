@@ -459,6 +459,14 @@ public class CompilationUnitResourceFactory
 
 	}
 
+	@Override
+	public <I> CompilationUnitResource unregisterResource(CompilationUnitResource resource, FlexoResourceCenter<I> resourceCenter) {
+		if (resource.getVirtualModelLibrary() != null) {
+			resource.getVirtualModelLibrary().unregisterCompilationUnit(resource);
+		}
+		return super.unregisterResource(resource, resourceCenter);
+	}
+
 	/**
 	 * Explore again the directory of supplied {@link CompilationUnitResource}, registering what it holds and was not registered yet: a
 	 * contained unit or a localized dictionary copied or written after the unit was registered (CORE-D-39). What is already registered is

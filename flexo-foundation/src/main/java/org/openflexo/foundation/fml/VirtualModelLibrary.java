@@ -42,7 +42,6 @@ import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Hashtable;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Vector;
@@ -226,11 +225,11 @@ public class VirtualModelLibrary extends DefaultFlexoObject implements FlexoServ
 	 */
 	public CompilationUnitResource unregisterCompilationUnit(CompilationUnitResource resource) {
 
-		// Unregister the viewpoint resource from the viewpoint library
-		for (Iterator<Map.Entry<String, CompilationUnitResource>> i = map.entrySet().iterator(); i.hasNext();) {
-			Map.Entry<String, CompilationUnitResource> entry = i.next();
-			if ((entry.getValue().equals(resource))) {
-				i.remove();
+		// Remove only this unit, not a replacement that happens to have its URI.
+		map.values().removeIf(registered -> registered == resource);
+		for (FMLCompilationUnit compilationUnit : getLoadedCompilationUnits()) {
+			for (ElementImportDeclaration declaration : compilationUnit.getElementImports()) {
+				declaration.clearReferencedResource(resource);
 			}
 		}
 

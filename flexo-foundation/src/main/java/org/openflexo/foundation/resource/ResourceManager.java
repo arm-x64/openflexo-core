@@ -242,10 +242,28 @@ public class ResourceManager extends FlexoServiceImpl implements ReferenceOwner 
 
 	public void unregisterResource(FlexoResource<?> resource) {
 		forgetPendingDependencies(resource);
+		boolean removed;
 		synchronized (this) {
-			resources.remove(resource);
+			removed = resources.remove(resource);
 		}
-		getServiceManager().notify(this, new ResourceUnregistered(resource, null));
+		if (removed) {
+			getServiceManager().notify(this, new ResourceUnregistered(resource, null));
+		}
+	}
+
+	/** Replace references to an artefact deleted on disk by pending dependencies, so it can also be rediscovered. */
+	void unregisterDeletedResource(FlexoResource<?> resource) {
+		unregisterResource(resource);
+		if (resource.getURI() != null) {
+			for (FlexoResource<?> dependent : snapshot()) {
+				if (dependent.getDependencies().contains(resource)) {
+					dependent.removeFromDependencies(resource);
+					registerPendingDependencyResource(dependent, resource.getURI());
+					dependent.addIssue(new ResourceIssue(ResourceIssue.Severity.ERROR,
+							ResourceIssue.Kind.MISSING_DEPENDENCY, resource.getURI()));
+				}
+			}
+		}
 	}
 
 	/**

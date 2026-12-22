@@ -270,17 +270,20 @@ public abstract class FlexoResourceFactory<R extends FlexoResource<RD>, RD exten
 	 * @return
 	 */
 	public <I> R unregisterResource(R resource, FlexoResourceCenter<I> resourceCenter) {
+		if (resourceCenter != null && resource != null) {
+			if (resource.getIODelegate() != null) {
+				I artefact = (I) resource.getIODelegate().getSerializationArtefact();
+				resourcesForSerializationArtefact.remove(artefact, resource);
+				resourceCenter.unregisterResource(resource, artefact);
+			}
+			if (resourceCenter instanceof ResourceRepositoryImpl) {
+				unregisterResourceInResourceRepository(resource, (ResourceRepository) resourceCenter);
+			}
 
-		if (resourceCenter.getServiceManager() != null && resourceCenter.getServiceManager().getResourceManager() != null) {
-			resourceCenter.getServiceManager().getResourceManager().unregisterResource(resource);
+			if (resourceCenter.getServiceManager() != null && resourceCenter.getServiceManager().getResourceManager() != null) {
+				resourceCenter.getServiceManager().getResourceManager().unregisterResource(resource);
+			}
 		}
-
-		if (resourceCenter != null && resource != null && resource.getIODelegate() != null) {
-			resourceCenter.unregisterResource(resource, (I) resource.getIODelegate().getSerializationArtefact());
-		}
-
-		// TODO
-		logger.warning("unregisterResource() not fully implemented yet");
 		return resource;
 	}
 
