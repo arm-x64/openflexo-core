@@ -38,6 +38,7 @@
 
 package org.openflexo.foundation.fml.parser;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -131,4 +132,26 @@ public class TestInlineBlockRoundTrip {
 		assertFalse("static call serialized with primitive receiver (double.parseDouble):\n" + pp, pp.contains("double.parseDouble"));
 		assertTrue("static call lost its declaring type:\n" + pp, pp.contains("Double.parseDouble("));
 	}
+	@Test
+	public void preservesCommentsAndConceptOrderAcrossSourceRows() throws Exception {
+		String fml = "public model IndexedSource {\n"
+				+ "\tconcept First { int value; }\n"
+				+ "\n\t// keep this comment between concepts\n"
+				+ "\tconcept Second {\n"
+				+ "\t\tint read() { return 1; }\n"
+				+ "\t}\n"
+				+ "\tconcept Third { int value; }\n"
+				+ "}\n";
+		FMLModelFactory factory = new FMLModelFactory(null, serviceManager);
+		FMLCompilationUnit unit = new FMLCompilationUnitParser().parse(fml, factory, slots -> null, true);
+
+		String printed = unit.getFMLPrettyPrint();
+		assertTrue(printed, printed.contains("// keep this comment between concepts"));
+		assertTrue(printed, printed.contains("{ return 1; }"));
+		assertTrue(printed, printed.indexOf("concept First") < printed.indexOf("concept Second"));
+		assertTrue(printed, printed.indexOf("concept Second") < printed.indexOf("concept Third"));
+		FMLCompilationUnit reparsed = new FMLCompilationUnitParser().parse(printed, factory, slots -> null, true);
+		assertEquals(3, reparsed.getVirtualModel().getContents().size());
+	}
+
 }

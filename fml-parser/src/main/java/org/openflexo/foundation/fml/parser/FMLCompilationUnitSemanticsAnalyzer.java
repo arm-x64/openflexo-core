@@ -301,10 +301,12 @@ public class FMLCompilationUnitSemanticsAnalyzer extends FMLSemanticsAnalyzer {
 		// The model is assembled: a call taken for a static call while its receiver is a variable is built again (CORE-F-5). Done before
 		// the pretty-print is prepared, which records the nodes of each path
 		reconsiderStaticCalls(compilationUnitNode);
-		compilationUnitNode.initializePrettyPrint(compilationUnitNode, compilationUnitNode.makePrettyPrintContext());
-		// The nodes of the expressions are not reached through the contents of the FML nodes, which print a binding as a text: their
-		// pretty-print is prepared here, so that this text keeps what the source said (CORE-D-33)
-		initializeDataBindingsPrettyPrint(compilationUnitNode);
+		compilationUnitNode.withMappedFragmentIndex(() -> {
+			compilationUnitNode.initializePrettyPrint(compilationUnitNode, compilationUnitNode.makePrettyPrintContext());
+			// The nodes of the expressions are not reached through the contents of the FML nodes, which print a binding as a text: their
+			// pretty-print is prepared here, so that this text keeps what the source said (CORE-D-33)
+			initializeDataBindingsPrettyPrint(compilationUnitNode);
+		});
 	}
 
 	private void reconsiderStaticCalls(P2PPNode<?, ?> node) {
