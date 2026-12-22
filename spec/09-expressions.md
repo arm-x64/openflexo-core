@@ -362,9 +362,9 @@ shadowing the other (a warning); the bare name then designates the nearest one, 
 The model and its script are `FML/TestLexicalContext.fml` and `AutomatedTests/TestLexicalContext.fmlscript` of the test
 resource center, which assert every value given here.
 
-> **Implementation note.** `super.name`, where `name` is a property, evaluates to `null` with a warning and no error, even when
-> the concept does not redeclare the property (`CORE-D-99`). Read an inherited property with `this.name`. What `super.name` gives
-> when the concept redeclares the property is not specified by this document.
+A property read through `super` uses the same instance but starts the lookup at the parent concept. For example, `super.inIB`
+reads the inherited role, and `super.computedLevel` calls the parent's getter even if the child supplies its own. This does
+not create a second instance or reinitialize a role with the parent's default value.
 
 ## 9.7 Creating instances: `new`
 

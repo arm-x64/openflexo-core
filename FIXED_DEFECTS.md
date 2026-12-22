@@ -1551,6 +1551,18 @@ editor (`updateWith`).
 
 ## FML properties
 
+### CORE-D-99 — `super.<property>` gives null  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#150](https://github.com/openflexo-team/openflexo-core/issues/150)
+
+**Cause.** The property binding path handled a concept instance but not the `SuperReference` that `super` evaluates to.
+
+**Fix.** Read on the same instance while looking up the property from the parent concept selected by `super`. The usual
+access to a role or getter, including strict evaluation, still applies. No separate storage is introduced for a redeclared role.
+
+**Regression.** `AutomatedTests/TestLexicalContext.fmlscript` checks a read of an inherited role and dispatch to the parent's
+getter when the child overrides it, alongside the normal receiver and behaviour checks.
+
 ### CORE-D-50 — The default values of inherited properties are not set on a new instance  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#100](https://github.com/openflexo-team/openflexo-core/issues/100)

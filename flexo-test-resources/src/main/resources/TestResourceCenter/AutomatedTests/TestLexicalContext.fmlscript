@@ -31,7 +31,10 @@ assert b1.levelContainerContainer() == "root";
 assert b1.levelFromIB() == "B";
 assert b1.levelBareFromIB() == "B";
 
-// super.<property> gives null (CORE-D-99, KnownDefects/CORE-D-99.fmlscript): b1.levelSuper() and b1.superInIB() are not asserted
+// Super starts at the parent declaration but reads on the same instance (CORE-D-99).
+assert b1.superInIB() == "inIB";
+assert b1.computedLevelThis() == "B getter";
+assert b1.computedLevelSuper() == "IB getter";
 
 // A bare name: inherited property, then the enclosing concept's, then the model's; the values are those of the containing
 // instances of this very instance

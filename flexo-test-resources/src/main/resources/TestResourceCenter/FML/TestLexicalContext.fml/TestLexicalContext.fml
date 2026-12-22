@@ -40,6 +40,12 @@ public model TestLexicalContext {
 			String level = "IB";
 			String inIB = "inIB";
 
+			String computedLevel {
+				String get() {
+					return "IB getter";
+				}
+			};
+
 			create() {
 			}
 
@@ -65,6 +71,12 @@ public model TestLexicalContext {
 		public concept ConceptB extends IConceptB {
 
 			String level = "B";
+
+			String computedLevel {
+				String get() {
+					return "B getter";
+				}
+			};
 
 			create() {
 			}
@@ -124,6 +136,14 @@ public model TestLexicalContext {
 
 			public String superInIB() {
 				return super.inIB;
+			}
+
+			public String computedLevelThis() {
+				return this.computedLevel;
+			}
+
+			public String computedLevelSuper() {
+				return super.computedLevel;
 			}
 
 			public String bareInIB() {
