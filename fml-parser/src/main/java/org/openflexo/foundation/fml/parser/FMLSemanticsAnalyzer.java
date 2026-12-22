@@ -243,7 +243,9 @@ public abstract class FMLSemanticsAnalyzer extends DepthFirstAdapter {
 		for (DataBinding<?> dataBinding : new ArrayList<>(invalidBindings)) {
 			if (dataBinding.revalidate()) {
 				logger.info("DataBinding " + dataBinding + " has been finally successfully revalidated at the end of process");
-				invalidBindings.remove(dataBinding);
+				// DataBinding equality compares only the expression text. Identical expressions may have different owners
+				// and resolve at different times, so remove only the instance that actually revalidated (CORE-D-101).
+				invalidBindings.removeIf(pending -> pending == dataBinding);
 			}
 			else if (warnOnInvalidBinding) {
 				logger.warning("DataBinding " + dataBinding + " still invalid at the end of process, reason: "

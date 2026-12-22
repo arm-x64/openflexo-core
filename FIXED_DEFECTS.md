@@ -512,6 +512,17 @@ fails line 31, `root.applicableDerivedB[null] == derivedB`. First met in `formod
 
 **Fix.** The modification time of the `.fml` is stored with its metadata (`fmlLastModified`) and compared for equality: the metadata are used only when they were written for the current contents of the file. `forceUpdateDependencies` uses them when they are up to date (it activates the required technologies first, as the parsing did, so that an import of a resource of a technology not active yet is found). The first start after this change parses every `.fml` of the directory resource centers once, to write the new key.
 
+### CORE-D-101 — Loading first a unit that is itself in an import cycle leaves references unresolved  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#152](https://github.com/openflexo-team/openflexo-core/issues/152)
+
+**Cause.** When opening `CrossImports.fml/DerivedA.fml` directly, Core's condition on DerivedB was revalidated before the condition on
+DerivedA. Both have the text `selected.declaringElement == this`. Removing the successful binding by equality discarded the still-pending
+DerivedA condition, because binding equality compares only expression text, not the owner or the analysis context.
+
+**Fix.** Remove only the successfully revalidated binding instance. `TestCrossImportsFromACycle` opens DerivedA first via
+`getResourceData()` and exercises both conditions with `TestCrossImports.fmlscript`.
+
 ### CORE-D-103 — The import of an FML element finds another element once the units are reloaded  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#157](https://github.com/openflexo-team/openflexo-core/issues/157)

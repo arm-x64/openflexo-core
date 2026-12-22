@@ -40,7 +40,6 @@ package org.openflexo.foundation.fml.cli;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
-import org.junit.Assume;
 import org.junit.Test;
 import org.openflexo.foundation.fml.cli.command.FMLScript;
 import org.openflexo.foundation.fml.cli.command.fml.FMLAssertException;
@@ -49,29 +48,18 @@ import org.openflexo.foundation.resource.FlexoResource;
 import org.openflexo.rm.ResourceLocator;
 
 /**
- * Known defect CORE-D-101: loading first a unit that is itself in an import cycle (DerivedA of <code>FML/CrossImports.fml</code>, which
- * imports Core and Base, which import it back) leaves <code>selected.declaringElement</code> unresolved in Core, so the
- * <code>where</code> clause of <code>applicableDerivedA</code> selects nothing. The same units loaded from CrossImports, outside the
- * cycle, are correct ({@link TestCrossImportsLoading}). The <code>load -r</code> command of a script does not reproduce it.<br>
- * Asserts the correct behaviour: fails until the defect is fixed. Skipped unless the environment variable {@code OPENFLEXO_KNOWN_DEFECTS}
- * is set:
- * 
- * <pre>
- * OPENFLEXO_KNOWN_DEFECTS=1 ./gradlew :fml-cli-test:cleanTest :fml-cli-test:test --tests '*KnownDefectsCrossImportsFromACycle*'
- * </pre>
- * 
- * @author sylvain
+ * CORE-D-101: loading DerivedA directly must resolve the inherited property used by Core's
+ * {@code select} condition, even though its declaring unit participates in the import cycle.
  */
-public class KnownDefectsCrossImportsFromACycleTest extends FMLScriptParserTestCase {
+public class TestCrossImportsFromACycle extends FMLScriptParserTestCase {
 
 	@Test
 	public void loadingFromAUnitOfTheCycleResolvesItsReferences() throws Exception {
-		Assume.assumeTrue("Known defects are run only when OPENFLEXO_KNOWN_DEFECTS is set", System.getenv("OPENFLEXO_KNOWN_DEFECTS") != null);
 		instanciateTestServiceManager();
 		FlexoResource<?> derivedA = serviceManager.getResourceManager()
 				.getResource("http://openflexo.org/test/TestResourceCenter/CrossImports.fml/DerivedA.fml");
 		assertNotNull(derivedA);
-		derivedA.getResourceData();
+		assertNotNull(derivedA.getResourceData());
 
 		CommandInterpreter commandInterpreter = new CommandInterpreter(serviceManager, System.in, System.out, System.err, HOME_DIR);
 		FMLScript script = parseFMLScript(ResourceLocator.locateResource("TestResourceCenter/AutomatedTests/TestCrossImports.fmlscript"),
