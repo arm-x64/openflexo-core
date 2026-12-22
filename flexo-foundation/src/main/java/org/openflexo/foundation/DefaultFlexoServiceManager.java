@@ -83,6 +83,8 @@ public class DefaultFlexoServiceManager extends FlexoServiceManager {
 	 * @param localizationRelativePath
 	 *            a String identifying a relative path to use for main localization (such as "FlexoLocalization/MyLocales") of the
 	 *            application
+	 * @param enableDirectoryWatching
+	 *            whether directory resource centers should start a watcher
 	 * @param devMode
 	 *            true when 'developer' mode set to true (enable more services)
 	 */
@@ -160,7 +162,7 @@ public class DefaultFlexoServiceManager extends FlexoServiceManager {
 
 	@Override
 	protected FlexoResourceCenterService createResourceCenterService(boolean enableDirectoryWatching) {
-		return DefaultResourceCenterService.getNewInstance(true, false);
+		return DefaultResourceCenterService.getNewInstance(enableDirectoryWatching, false);
 	}
 
 	@Override
