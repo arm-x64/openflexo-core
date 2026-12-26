@@ -1,0 +1,23 @@
+// Applied to the composite only for the benchmark invocation.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    if (root.name != 'openflexo-core') return
+    def parser = root.project(':fml-parser')
+    def tests = parser.sourceSets.test
+    tests.java.srcDir(new File(parser.property('benchDir'), 'src'))
+    parser.tasks.register('benchmarkClasspath') {
+        dependsOn parser.tasks.named('testClasses'), tests.runtimeClasspath
+        doLast {
+            def cp = tests.runtimeClasspath.files
+            def expected = new File(parser.property('p2ppDir'), 'p2pp-core/build').canonicalFile.toPath()
+            def jars = cp.findAll { it.name.startsWith('p2pp-core') && it.name.endsWith('.jar') }
+            if (jars.size() != 1 || !jars.first().canonicalFile.toPath().startsWith(expected)) {
+                throw new GradleException("Expected one local P2PP jar under $expected, found $jars")
+            }
+            def out = new File(parser.property('benchCp'))
+            out.parentFile.mkdirs()
+            out.setText(tests.runtimeClasspath.asPath, 'UTF-8')
+            println "P2PP = ${jars.first()}"
+        }
+    }
+}
