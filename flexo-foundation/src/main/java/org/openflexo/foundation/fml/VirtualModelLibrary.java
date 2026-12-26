@@ -231,6 +231,13 @@ public class VirtualModelLibrary extends DefaultFlexoObject implements FlexoServ
 			for (ElementImportDeclaration declaration : compilationUnit.getElementImports()) {
 				declaration.clearReferencedResource(resource);
 			}
+			VirtualModel model = compilationUnit.getVirtualModel();
+			if (model != null) {
+				clearRoleTypes(model, resource);
+				for (FlexoConcept concept : model.getAllFlexoConcepts()) {
+					clearRoleTypes(concept, resource);
+				}
+			}
 		}
 
 		// Unregister the viewpoint resource from the viewpoint repository
@@ -244,6 +251,12 @@ public class VirtualModelLibrary extends DefaultFlexoObject implements FlexoServ
 		}
 		setChanged();
 		return resource;
+	}
+
+	private static void clearRoleTypes(FlexoConcept owner, CompilationUnitResource resource) {
+		for (FlexoConceptInstanceRole role : owner.getDeclaredProperties(FlexoConceptInstanceRole.class)) {
+			role.clearReferencedResource(resource);
+		}
 	}
 
 	/**

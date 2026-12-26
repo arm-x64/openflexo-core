@@ -84,8 +84,8 @@ public class FlexoConceptInstanceRoleBindingVariable extends FlexoRoleBindingVar
 			if (conceptBeeingListened != null) {
 				conceptBeeingListened.getPropertyChangeSupport().removePropertyChangeListener(this);
 			}
-			if (getFlexoRole().getFlexoConceptType() != null) {
-				conceptBeeingListened = getFlexoRole().getFlexoConceptType();
+			conceptBeeingListened = getFlexoRole().getFlexoConceptType();
+			if (conceptBeeingListened != null) {
 				conceptBeeingListened.getPropertyChangeSupport().addPropertyChangeListener(this);
 			}
 		}

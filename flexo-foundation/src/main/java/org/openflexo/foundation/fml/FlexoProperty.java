@@ -358,7 +358,11 @@ public abstract interface FlexoProperty<T> extends FlexoConceptObject, FMLPretty
 
 			// handleTypeDeclarationInImports();
 			handleRequiredImports(getDeclaringCompilationUnit());
+			refreshResultingType();
+		}
 
+		/** A change in resolution is not an edit of the declaration or its imports. */
+		protected void refreshResultingType() {
 			resultingType = null;
 			getPropertyChangeSupport().firePropertyChange(RESULTING_TYPE_PROPERTY, null, getResultingType());
 		}

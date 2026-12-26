@@ -46,6 +46,7 @@ import org.openflexo.foundation.fml.FlexoConceptInstanceType.DefaultFlexoConcept
 import org.openflexo.foundation.fml.FlexoConceptInstanceType.FlexoConceptInstanceTypeFactory;
 import org.openflexo.foundation.fml.annotations.FML;
 import org.openflexo.foundation.fml.annotations.FMLAttribute;
+import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.rt.ActorReference;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
 import org.openflexo.foundation.fml.rt.FMLRTVirtualModelInstance;
@@ -105,6 +106,9 @@ public interface FlexoConceptInstanceRole extends FlexoRole<FlexoConceptInstance
 
 	public void setFlexoConceptType(FlexoConcept flexoConceptType);
 
+	/** Drop a materialized reference without resolving other roles or changing the declaration. */
+	void clearReferencedResource(CompilationUnitResource resource);
+
 	/**
 	 * This optional binding defines the {@link VirtualModelInstance} in which the referenced {@link FlexoConceptInstance}s live
 	 *
@@ -139,8 +143,62 @@ public interface FlexoConceptInstanceRole extends FlexoRole<FlexoConceptInstance
 		@Deprecated
 		private CreationScheme creationScheme;
 
+		// Keep only the URI of the missing unit. The old model may still be open in an editor.
+		private String missingUnitURI;
+
+		@Override
+		public void clearReferencedResource(CompilationUnitResource resource) {
+			FlexoConcept target = creationScheme != null ? creationScheme.getFlexoConcept() : flexoConceptType;
+			if (target == null && type.isResolved()) {
+				target = type.getFlexoConcept();
+			}
+			if (target == null || target.getDeclaringCompilationUnitResource() != resource) {
+				return;
+			}
+			// The canonical instance type belongs to the target, not to this role. Never mutate it.
+			missingUnitURI = resource.getURI();
+			creationScheme = null;
+			FlexoConceptInstanceType unresolved = target instanceof VirtualModel
+					? new VirtualModelInstanceType(target.getURI(), null) : new FlexoConceptInstanceType(target.getURI(), null);
+			replaceResolvedType(target, null, unresolved);
+		}
+
+		private void replaceResolvedType(FlexoConcept oldConcept, FlexoConcept newConcept, FlexoConceptInstanceType newType) {
+			Type oldType = oldConcept != null ? oldConcept.getInstanceType() : type;
+			flexoConceptType = newConcept;
+			type = newType;
+			refreshDefaultValueType(type);
+			refreshResultingType();
+			getPropertyChangeSupport().firePropertyChange(FLEXO_CONCEPT_TYPE_KEY, oldConcept, newConcept);
+			getPropertyChangeSupport().firePropertyChange(TYPE_KEY, oldType, newType);
+		}
+
+		private void resolveReplacement() {
+			if (getVirtualModelLibrary() == null) {
+				return;
+			}
+			CompilationUnitResource unit = getVirtualModelLibrary().getCompilationUnitResource(missingUnitURI);
+			FMLCompilationUnit loaded = unit != null ? unit.getLoadedResourceData() : null;
+			if (loaded == null || loaded.getVirtualModel() == null) {
+				return;
+			}
+			// Only declarations in the replacement count. A lookup by name could follow another import.
+			VirtualModel model = loaded.getVirtualModel();
+			String uri = type.getConceptURI();
+			FlexoConcept replacement = uri.equals(model.getURI()) ? model
+					: model.getAllFlexoConcepts().stream().filter(c -> uri.equals(c.getURI())).findFirst().orElse(null);
+			if (replacement != null) {
+				missingUnitURI = null;
+				replaceResolvedType(null, replacement, replacement.getInstanceType());
+			}
+		}
+
 		@Override
 		public FlexoConcept getFlexoConceptType() {
+			if (missingUnitURI != null) {
+				resolveReplacement();
+				return flexoConceptType;
+			}
 			if (getCreationScheme() != null) {
 				return getCreationScheme().getFlexoConcept();
 			}
@@ -167,6 +225,7 @@ public interface FlexoConceptInstanceRole extends FlexoRole<FlexoConceptInstance
 			if (flexoConceptType != this.flexoConceptType) {
 				Type oldType = getType();
 				FlexoConcept oldConceptType = this.flexoConceptType;
+				missingUnitURI = null;
 				this.flexoConceptType = flexoConceptType;
 				if (getCreationScheme() != null && getCreationScheme().getFlexoConcept() != flexoConceptType) {
 					setCreationScheme(null);
@@ -317,7 +376,9 @@ public interface FlexoConceptInstanceRole extends FlexoRole<FlexoConceptInstance
 
 		@Override
 		public Type getType() {
-
+			if (missingUnitURI != null) {
+				resolveReplacement();
+			}
 			if (flexoConceptType == null) {
 				return type;
 			}
@@ -338,6 +399,7 @@ public interface FlexoConceptInstanceRole extends FlexoRole<FlexoConceptInstance
 				Type oldType = getType();
 				FlexoConcept oldConceptType = getFlexoConceptType();
 				flexoConceptType = null;
+				missingUnitURI = null;
 				this.type = (FlexoConceptInstanceType) type;
 				getPropertyChangeSupport().firePropertyChange(FLEXO_CONCEPT_TYPE_KEY, oldConceptType, getFlexoConceptType());
 				getPropertyChangeSupport().firePropertyChange(TYPE_KEY, oldType, getType());

@@ -1,5 +1,6 @@
 package org.openflexo.foundation.rm;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
@@ -7,20 +8,26 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.io.File;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.openflexo.connie.BindingVariable;
 import org.openflexo.foundation.DefaultFlexoServiceManager;
 import org.openflexo.foundation.FlexoEditingContext;
 import org.openflexo.foundation.FlexoServiceManager;
 import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FMLTechnologyAdapter;
+import org.openflexo.foundation.fml.FlexoConcept;
+import org.openflexo.foundation.fml.FlexoConceptInstanceRole;
+import org.openflexo.foundation.fml.FlexoConceptInstanceType;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.resource.DefaultResourceCenterService;
 import org.openflexo.foundation.resource.DirectoryResourceCenter;
@@ -77,11 +84,18 @@ public class TestExternalResourceDeletion {
 		Path bDir = bFile.getParent();
 		CompilationUnitResource oldB = unit(B_URI);
 		FMLCompilationUnit oldModel = oldB.getCompilationUnit();
-		assertNotNull(oldModel.getVirtualModel().getFlexoConcept("Item"));
-		writeUnit("A", "import [\"" + B_URI + "\"];\n@URI(\"" + A_URI + "\")\nmodel A {}\n");
+		FlexoConcept oldItem = oldModel.getVirtualModel().getFlexoConcept("Item");
+		assertNotNull(oldItem);
+		String itemURI = oldItem.getURI();
+		writeUnit("A", "import [\"" + B_URI + "\"];\n@URI(\"" + A_URI + "\")\nmodel A { Item item; }\n");
 		CompilationUnitResource a = unit(A_URI);
 		FMLCompilationUnit importer = a.getCompilationUnit();
-		assertNotNull(importer.lookupFlexoConceptWithName("Item"));
+		assertSame(oldItem, importer.lookupFlexoConceptWithName("Item"));
+		FlexoConceptInstanceRole item = role(importer.getVirtualModel(), "item");
+		assertResolved(item, oldItem);
+		BindingVariable variable = importer.getVirtualModel().getBindingModel().bindingVariableNamed("item");
+		assertSame(oldItem.getInstanceType(), variable.getType());
+		assertFalse(a.isModified());
 		assertSame(oldModel, importer.getElementImports().get(0).getReferencedObject());
 		a.addToDependencies(oldB);
 
@@ -98,6 +112,10 @@ public class TestExternalResourceDeletion {
 		assertNull(importer.getElementImports().get(0).getReferencedObject());
 		assertFalse(a.getDependencies().contains(oldB));
 		assertTrue(a.hasErrors());
+		assertSame(importer, a.getLoadedResourceData());
+		assertUnresolved(item, itemURI);
+		assertSame(item.getType(), variable.getType());
+		assertFalse(a.isModified());
 
 		writeUnit("B", "@URI(\"" + B_URI + "\")\nmodel B { concept Replacement {} }\n");
 		CompilationUnitResource replacement = unit(B_URI);
@@ -108,6 +126,95 @@ public class TestExternalResourceDeletion {
 		assertSame(replacement.getCompilationUnit(), importer.getElementImports().get(0).getReferencedObject());
 		assertNotNull(importer.lookupFlexoConceptWithName("Replacement"));
 		assertNull(importer.lookupFlexoConceptWithName("Item"));
+		// The import is valid again, but its target no longer declares Item.
+		assertSame(item, role(importer.getVirtualModel(), "item"));
+		assertUnresolved(item, itemURI);
+		assertFalse(a.isModified());
+	}
+
+	@Test
+	public void materializedRolesRebindOnlyToTheNewGeneration() throws Exception {
+		String source = "@URI(\"" + B_URI + "\")\nmodel B { concept Item {} }\n";
+		Path bFile = writeUnit("B", source);
+		CompilationUnitResource oldB = unit(B_URI);
+		FMLCompilationUnit editor = oldB.getCompilationUnit();
+		FlexoConcept oldItem = editor.getVirtualModel().getFlexoConcept("Item");
+		assertNotNull(oldItem);
+		String itemURI = oldItem.getURI();
+		writeUnit("A", "import [\"" + B_URI + "\"];\n@URI(\"" + A_URI + "\")\n"
+				+ "model A { Item item; concept Holder { Item[0,*] items; } Holder holder; }\n");
+		CompilationUnitResource a = unit(A_URI);
+		FMLCompilationUnit importer = a.getCompilationUnit();
+		FlexoConcept holder = importer.getVirtualModel().getFlexoConcept("Holder");
+		FlexoConceptInstanceRole local = role(importer.getVirtualModel(), "holder");
+		FlexoConceptInstanceRole item = role(importer.getVirtualModel(), "item");
+		FlexoConceptInstanceRole items = role(holder, "items");
+		assertResolved(local, holder);
+		assertResolved(item, oldItem);
+		assertTrue(items.getCardinality().isMultipleCardinality());
+		assertResolved(items, oldItem);
+		BindingVariable variable = holder.getBindingModel().bindingVariableNamed("items");
+		assertSame(items.getResultingType(), variable.getType());
+		assertTrue(Arrays.asList(oldItem.getPropertyChangeSupport().getPropertyChangeListeners()).contains(variable));
+		editor.setIsModified();
+		importer.setIsModified();
+
+		Files.delete(bFile);
+		center.fileDeleted(bFile.toFile());
+		assertSame(editor, oldB.getLoadedResourceData());
+		assertTrue(oldB.isModified());
+		assertSame(oldItem, oldItem.getInstanceType().getFlexoConcept());
+		assertUnresolved(item, itemURI);
+		assertUnresolved(items, itemURI);
+		assertFalse(Arrays.asList(oldItem.getPropertyChangeSupport().getPropertyChangeListeners()).contains(variable));
+		assertSame(items.getResultingType(), variable.getType());
+		assertResolved(local, holder);
+
+		Files.writeString(bFile, source);
+		center.fileAdded(bFile.toFile());
+		CompilationUnitResource newB = unit(B_URI);
+		assertNotNull(newB);
+		assertNotSame(oldB, newB);
+		FlexoConcept newItem = newB.getCompilationUnit().getVirtualModel().getFlexoConcept("Item");
+		assertNotNull(newItem);
+		assertNotSame(oldItem, newItem);
+		assertSame(importer, unit(A_URI).getLoadedResourceData());
+		assertSame(item, role(importer.getVirtualModel(), "item"));
+		assertSame(newItem.getInstanceType(), item.getType());
+		assertResolved(item, newItem);
+		assertResolved(items, newItem);
+		assertTrue(Arrays.asList(newItem.getPropertyChangeSupport().getPropertyChangeListeners()).contains(variable));
+		assertSame(items.getResultingType(), variable.getType());
+		assertResolved(local, holder);
+		assertTrue(a.isModified());
+		assertSame(oldItem, oldItem.getInstanceType().getFlexoConcept());
+	}
+
+	private static FlexoConceptInstanceRole role(FlexoConcept owner, String name) {
+		assertTrue(name, owner.getDeclaredProperty(name) instanceof FlexoConceptInstanceRole);
+		return (FlexoConceptInstanceRole) owner.getDeclaredProperty(name);
+	}
+
+	private static Type elementType(FlexoConceptInstanceRole role) {
+		Type result = role.getResultingType();
+		return role.getCardinality().isMultipleCardinality() ? ((ParameterizedType) result).getActualTypeArguments()[0] : result;
+	}
+
+	private static void assertResolved(FlexoConceptInstanceRole role, FlexoConcept expected) {
+		assertSame(expected, role.getFlexoConceptType());
+		assertSame(expected.getInstanceType(), role.getType());
+		assertSame(role.getType(), elementType(role));
+		assertSame(role.getType(), role.getDefaultValue().getDeclaredType());
+	}
+
+	private static void assertUnresolved(FlexoConceptInstanceRole role, String uri) {
+		assertNull(role.getFlexoConceptType());
+		FlexoConceptInstanceType type = (FlexoConceptInstanceType) role.getType();
+		assertFalse(type.isResolved());
+		assertEquals(uri, type.getConceptURI());
+		assertNull(type.getFlexoConcept());
+		assertSame(type, elementType(role));
+		assertSame(type, role.getDefaultValue().getDeclaredType());
 	}
 
 	@Test
