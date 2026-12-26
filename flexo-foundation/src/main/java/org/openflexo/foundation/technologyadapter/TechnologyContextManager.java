@@ -101,7 +101,7 @@ public class TechnologyContextManager<TA extends TechnologyAdapter<TA>> {
 	 * @param newModel
 	 */
 	public void unregisterResource(TechnologyAdapterResource<?, TA> resource) {
-		resources.remove(resource.getURI());
+		resources.remove(resource.getURI(), resource);
 	}
 
 	/**

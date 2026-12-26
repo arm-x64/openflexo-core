@@ -511,6 +511,12 @@ public interface FlexoRole<T> extends FlexoProperty<T>, FMLControlGraphOwner {
 			return null;
 		}
 
+		protected void refreshDefaultValueType(Type type) {
+			if (defaultValue != null) {
+				defaultValue.setDeclaredType(type);
+			}
+		}
+
 		@Override
 		public DataBinding<T> getDefaultValue() {
 			if (defaultValue == null) {

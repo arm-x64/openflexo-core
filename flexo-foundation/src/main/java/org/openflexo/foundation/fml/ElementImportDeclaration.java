@@ -163,6 +163,9 @@ public interface ElementImportDeclaration extends FMLPrettyPrintable {
 	 */
 	public void clearReferencedObject();
 
+	/** Forget the cached object if it belongs to a resource that is no longer registered. Does not resolve the import. */
+	public void clearReferencedResource(FlexoResource<?> resource);
+
 	public boolean isReferencedObjectLoaded();
 
 	/**
@@ -482,6 +485,14 @@ public interface ElementImportDeclaration extends FMLPrettyPrintable {
 		@Override
 		public void clearReferencedObject() {
 			referencedObject = null;
+		}
+
+		@Override
+		public void clearReferencedResource(FlexoResource<?> resource) {
+			if (referencedObject == resource
+					|| referencedObject instanceof ResourceData && ((ResourceData<?>) referencedObject).getResource() == resource) {
+				clearReferencedObject();
+			}
 		}
 
 		@Override

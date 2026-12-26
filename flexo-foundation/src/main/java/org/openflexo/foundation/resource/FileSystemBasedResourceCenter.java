@@ -43,12 +43,15 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +79,7 @@ import org.openflexo.foundation.resource.FileIODelegate.FileHasBeenWrittenOnDisk
 import org.openflexo.foundation.resource.FileIODelegate.FileIODelegateImpl;
 import org.openflexo.foundation.resource.FileIODelegate.WillWriteFileOnDiskNotification;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapter;
+import org.openflexo.foundation.technologyadapter.TechnologyAdapterResource;
 import org.openflexo.pamela.annotations.Getter;
 import org.openflexo.pamela.annotations.Implementation;
 import org.openflexo.pamela.annotations.ImplementationClass;
@@ -528,7 +532,7 @@ public interface FileSystemBasedResourceCenter extends FlexoResourceCenter<File>
 			}
 		}
 
-		private Map<File, FlexoResource<?>> registeredResources = new HashMap<>();
+		private final Map<File, FlexoResource<?>> registeredResources = Collections.synchronizedMap(new HashMap<>());
 
 		/**
 		 * Called to register a resource relatively to its serialization artefact
@@ -550,13 +554,13 @@ public interface FileSystemBasedResourceCenter extends FlexoResourceCenter<File>
 		 */
 		@Override
 		public void unregisterResource(FlexoResource<?> resource, File serializationArtefact) {
-			// unregisterResource(resource);
-			resources.remove(resource.getURI(), resource);
-			registeredResources.remove(serializationArtefact);
+			if (!resources.remove(resource.getURI(), resource)) {
+				resources.values().removeIf(registered -> registered == resource);
+			}
+			registeredResources.remove(serializationArtefact, resource);
 		}
 
 		private final Map<TechnologyAdapter<?>, List<File>> addedFilesToBeRenotified = new HashMap<>();
-		private final Map<TechnologyAdapter<?>, List<File>> removedFilesToBeRenotified = new HashMap<>();
 		// Unused private final Map<TechnologyAdapter<?>, List<File>> modifiedFilesToBeRenotified = new HashMap<>();
 		// Unused private final Map<TechnologyAdapter<?>, Map<File, File>> renamedFilesToBeRenotified = new HashMap<>();
 
@@ -665,63 +669,105 @@ public interface FileSystemBasedResourceCenter extends FlexoResourceCenter<File>
 		}
 
 		@Override
-		public void fileDeleted(File file) {
-			if (logger.isLoggable(Level.FINE)) {
-				logger.fine("File DELETED " + file.getName() + " in " + file.getParentFile().getAbsolutePath());
+		public synchronized void fileDeleted(File file) {
+			if (file.exists() || isIgnorable(file, null)) {
+				return;
 			}
-			incompleteArtefacts.remove(file);
-			if (getServiceManager() != null) {
-				for (TechnologyAdapter<?> adapter : getServiceManager().getTechnologyAdapterService().getTechnologyAdapters()) {
-					if (!isIgnorable(file, adapter)) {
-						List<File> filesToBeNotified = removedFilesToBeRenotified.get(adapter);
-						if (filesToBeNotified == null) {
-							filesToBeNotified = new ArrayList<>();
-							removedFilesToBeRenotified.put(adapter, filesToBeNotified);
+			Path deleted = file.toPath().toAbsolutePath().normalize();
+			incompleteArtefacts.removeIf(artefact -> artefact.toPath().toAbsolutePath().normalize().startsWith(deleted));
+			// A directory event may be the only event delivered. Match against already registered artefacts, not factory
+			// validation, which needs the files that have just disappeared.
+			Set<FlexoResource<?>> removed = Collections.newSetFromMap(new IdentityHashMap<>());
+			synchronized (registeredResources) {
+				registeredResources.forEach((artefact, resource) -> {
+					File directory = resource.getIODelegate() instanceof DirectoryBasedIODelegate
+							? ((DirectoryBasedIODelegate) resource.getIODelegate()).getDirectory() : null;
+					if (isAtOrBelow(artefact, deleted) || isAtOrBelow(directory, deleted)) {
+						collectResourceTree(resource, removed);
+					}
+				});
+			}
+			List<FlexoResource<?>> childrenFirst = new ArrayList<>(removed);
+			childrenFirst.sort(Comparator.comparingInt(this::resourceDepth).reversed());
+			for (FlexoResource<?> resource : childrenFirst) {
+				unregisterDeletedResource(resource);
+			}
+		}
+
+		private static boolean isAtOrBelow(File file, Path path) {
+			return file != null && file.toPath().toAbsolutePath().normalize().startsWith(path);
+		}
+
+		private static void collectResourceTree(FlexoResource<?> resource, Set<FlexoResource<?>> resources) {
+			if (resources.add(resource)) {
+				for (FlexoResource<?> child : new ArrayList<>(resource.getContents())) {
+					collectResourceTree(child, resources);
+				}
+			}
+		}
+
+		private int resourceDepth(FlexoResource<?> resource) {
+			int depth = 0;
+			for (FlexoResource<?> parent = resource.getContainer(); parent != null; parent = parent.getContainer()) {
+				depth++;
+			}
+			return depth;
+		}
+
+		@SuppressWarnings({ "rawtypes", "unchecked" })
+		private void unregisterDeletedResource(FlexoResource<?> resource) {
+			File artefact = (File) resource.getIODelegate().getSerializationArtefact();
+			FlexoResource<?> parent = resource.getContainer();
+			File directory = resource.getIODelegate() instanceof DirectoryBasedIODelegate
+					? ((DirectoryBasedIODelegate) resource.getIODelegate()).getDirectory() : null;
+			if (directory != null && directory.isDirectory() && artefact != null && !artefact.exists()) {
+				// The folder itself may survive the removal of its main file. Its return must be able to complete the unit.
+				incompleteArtefactFound(directory);
+			}
+
+			if (resource instanceof TechnologyAdapterResource) {
+				TechnologyAdapter<?> adapter = ((TechnologyAdapterResource<?, ?>) resource).getTechnologyAdapter();
+				if (adapter != null) {
+					for (ResourceRepository repository : getRegistedRepositories(adapter, false)) {
+						if (repository.getAllResources().contains(resource)) {
+							repository.unregisterResource(resource);
 						}
-						if (adapter.isActivated()) {
-							if (logger.isLoggable(Level.FINE)) {
-								logger.fine("fileDeleted " + file + " with adapter " + adapter.getName());
-							}
-							if (TechnologyAdapter.contentsDeleted(this, file)) {
-								filesToBeNotified.remove(file);
-							}
-							else {
-								filesToBeNotified.add(file);
-							}
+					}
+					for (ITechnologySpecificFlexoResourceFactory<?, ?, ?> factory : adapter.getResourceFactories()) {
+						if (factory instanceof FlexoResourceFactory
+								&& ((FlexoResourceFactory) factory).getRegisteredResource(artefact) == resource) {
+							((FlexoResourceFactory) factory).unregisterResource(resource, this);
+							break;
 						}
 					}
 				}
+			}
+
+			// Also handle resources without a technology adapter or factory, and the resource-center repository itself.
+			unregisterResource(resource, artefact);
+			if (parent != null) {
+				if (resource.getContainer() == parent) {
+					parent.removeFromContents(resource);
+				}
+				parent.notifyContentsRemoved(resource);
+			}
+			if (getServiceManager() != null && getServiceManager().getResourceManager() != null) {
+				ResourceManager resourceManager = getServiceManager().getResourceManager();
+				resourceManager.unregisterDeletedResource(resource);
+			}
+			// Do not use delete(): it can remove surviving files or execute model deletion schemes. Keep unsaved
+			// edits with the old model (e.g. an editor can still hold it), but do not expose it through the registries.
+			if (resource.isModified()) {
+				logger.warning("File removed outside Openflexo; keeping unsaved changes in memory for " + resource.getURI());
+			}
+			else if (resource.isLoaded()) {
+				resource.unloadResourceData(false);
 			}
 		}
 
 		@Override
 		public void fireDeletedFilesToBeNotified() {
-			// System.out.println("fireDeletedFilesToBeNotified()");
-			if (getServiceManager() != null && getServiceManager().getTechnologyAdapterService() != null) {
-				for (TechnologyAdapter<?> adapter : getServiceManager().getTechnologyAdapterService().getTechnologyAdapters()) {
-					if (adapter.isActivated()) {
-						List<File> filesToBeNotified = removedFilesToBeRenotified.get(adapter);
-						if (filesToBeNotified != null && filesToBeNotified.size() > 0) {
-							for (File f : new ArrayList<>(filesToBeNotified)) {
-								if (TechnologyAdapter.contentsDeleted(this, f)) {
-									filesToBeNotified.remove(f);
-									if (logger.isLoggable(Level.FINE)) {
-										logger.fine(
-												"fileDeleted (discovered later)" + f + " with adapter " + adapter.getName() + " : " + f);
-									}
-								}
-								if (logger.isLoggable(Level.FINE)) {
-									logger.fine("fileDeleted but ignored for adapter " + adapter.getName() + " : " + f);
-								}
-							}
-						}
-					}
-					// XTOF: avoid infinite loop of notifications
-					if (removedFilesToBeRenotified != null && removedFilesToBeRenotified.get(adapter) != null) {
-						removedFilesToBeRenotified.get(adapter).clear();
-					}
-				}
-			}
+			// Deletions are handled from the existing registrations, so there is nothing to retry.
 		}
 
 		protected void fileRenamed(File oldFile, File renamedFile) {
