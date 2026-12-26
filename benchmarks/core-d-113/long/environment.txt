@@ -1,0 +1,10 @@
+Sat Dec 26 13:49:14 UTC 2026 (first retained JVM CSV created)
+Linux 6.18.64 x86_64
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
+-Xms1g -Xmx4g -XX:+UseG1GC -XX:ActiveProcessorCount=4 -Djava.awt.headless=true -Dp2pp.strict=true -Dfile.encoding=UTF-8
+P0=763ac6b546b0805811291de27f1566e5f07afdef
+P1=7782a100f5b29d4281a3e8f5e032cf0e8da33a55
+C0=54bfdc3ce5acf31cc3db44c4bc59dfe9bb0a3fb1
+C1=87c799f383cdb3b2b0aa4d0e7bc65fc96b757e17
