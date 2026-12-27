@@ -108,6 +108,7 @@ public class FMLTypingSpaceDuringParsing extends AbstractFMLTypingSpace {
 	private Map<String, AExceptionDecl> foundExceptions;
 	private Map<String, AEnumDecl> foundEnums;
 	private List<CustomType> unresolvedTypes;
+	private final Map<String, String> classLoadingFailures = new HashMap<>();
 
 	public FMLTypingSpaceDuringParsing(FMLCompilationUnitSemanticsAnalyzer analyzer) {
 		super(analyzer.getServiceManager());
@@ -369,6 +370,18 @@ public class FMLTypingSpaceDuringParsing extends AbstractFMLTypingSpace {
 
 		// Still not found : delegate to the parent
 		return super.resolveType(typeAsString);
+	}
+
+	@Override
+	protected void reportLinkageError(String name, LinkageError cause) {
+		// The parser may resolve the same type several times. Only the first failure names the missing dependency.
+		if (classLoadingFailures.putIfAbsent(name, cause.toString()) == null) {
+			super.reportLinkageError(name, cause);
+		}
+	}
+
+	public String getClassLoadingFailure(String name) {
+		return classLoadingFailures.get(name);
 	}
 
 	public List<CustomType> getUnresolvedTypes() {

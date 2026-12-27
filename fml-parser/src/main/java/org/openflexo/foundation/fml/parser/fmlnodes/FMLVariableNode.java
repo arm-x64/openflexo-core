@@ -44,10 +44,12 @@ import org.openflexo.p2pp.PrettyPrintContext.Indentation;
 import org.openflexo.foundation.fml.FlexoRole;
 import org.openflexo.connie.DataBinding;
 import org.openflexo.connie.DataBinding.BindingDefinitionType;
+import org.openflexo.connie.type.UnresolvedType;
 import org.openflexo.foundation.InvalidNameException;
 import org.openflexo.foundation.fml.FMLVariable;
 import org.openflexo.foundation.fml.parser.ExpressionFactory;
 import org.openflexo.foundation.fml.parser.FMLCompilationUnitSemanticsAnalyzer;
+import org.openflexo.foundation.fml.parser.FMLTypingSpaceDuringParsing;
 import org.openflexo.foundation.fml.parser.TypeFactory;
 import org.openflexo.foundation.fml.parser.node.AJavaInnerConceptDecl;
 import org.openflexo.foundation.fml.parser.node.PExpression;
@@ -94,7 +96,15 @@ public class FMLVariableNode extends BasicPropertyNode<FMLVariable<?>> {
 		} catch (InvalidNameException e) {
 			throwIssue("Invalid name: " + getName(astNode.getVariableDeclarator()).getText());
 		}
-		returned.setType(TypeFactory.makeType(astNode.getType(), getSemanticsAnalyzer().getTypingSpace()));
+		var typingSpace = getSemanticsAnalyzer().getTypingSpace();
+		returned.setType(TypeFactory.makeType(astNode.getType(), typingSpace));
+		if (returned.getType() instanceof UnresolvedType type && typingSpace instanceof FMLTypingSpaceDuringParsing parsing) {
+			String name = type.getUnresolvedTypeName();
+			String cause = parsing.getClassLoadingFailure(name);
+			if (cause != null) {
+				throwWarning(returned, "Cannot load Java type " + name + ": " + cause, getFragment(astNode.getType()));
+			}
+		}
 		// "Object[0,*] objects;": the cardinality is kept (CORE-D-51)
 		returned.setCardinality(getCardinality(astNode.getCardinality(), returned));
 
