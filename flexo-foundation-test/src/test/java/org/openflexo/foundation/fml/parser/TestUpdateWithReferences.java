@@ -39,6 +39,7 @@
 package org.openflexo.foundation.fml.parser;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -211,13 +212,52 @@ public class TestUpdateWithReferences extends OpenflexoTestCase {
 		mergeAndCheck();
 	}
 
+	/** Keys are model links, not declarations in the text. The matching criterion also refers to Gamma.y. */
+	@Test
+	@TestOrder(9)
+	public void retargetKeyProperties() throws Exception {
+		FlexoConcept gamma = vm.getFlexoConcept("Gamma");
+		FlexoProperty<?> x = gamma.getDeclaredProperty("x");
+		FlexoProperty<?> y = gamma.getDeclaredProperty("y");
+		FlexoProperty<?> z = gamma.getDeclaredProperty("z");
+		gamma.addToKeyProperties(x);
+		gamma.addToKeyProperties(z);
+
+		mergeAndCheck("z", "y");
+		assertSame(gamma, vm.getFlexoConcept("Gamma"));
+		assertSame(x, gamma.getDeclaredProperty("x"));
+		assertSame(y, gamma.getDeclaredProperty("y"));
+		assertSame(z, gamma.getDeclaredProperty("z"));
+		assertEquals(2, gamma.getKeyProperties().size());
+		assertSame(z, gamma.getKeyProperties().get(0));
+		assertSame(y, gamma.getKeyProperties().get(1));
+		assertSame(y, criteria().getFlexoProperty());
+		assertSame(gamma, y.getFlexoConcept());
+		assertTrue(y.isKeyProperty());
+		assertFalse(x.isKeyProperty());
+
+		mergeAndCheck("y", "x", "z");
+		assertEquals(3, gamma.getKeyProperties().size());
+		assertSame(y, gamma.getKeyProperties().get(0));
+		assertSame(x, gamma.getKeyProperties().get(1));
+		assertSame(z, gamma.getKeyProperties().get(2));
+		mergeAndCheck();
+		assertTrue(gamma.getKeyProperties().isEmpty());
+		assertSame(y, criteria().getFlexoProperty());
+		assertSame(gamma, y.getFlexoConcept());
+	}
+
 	/**
 	 * Parses the current text, merges it into the loaded compilation unit and checks the references
 	 */
-	private static void mergeAndCheck() throws Exception {
+	private static void mergeAndCheck(String... keys) throws Exception {
 		FMLCompilationUnit parsed = fmlParser.parse(text(), fmlResource.getFactory(),
 				(modelSlotClasses) -> fmlResource.updateFMLModelFactory(modelSlotClasses), true);
 		assertEquals(5, parsed.getVirtualModel().getAllFlexoConcepts().size());
+		FlexoConcept gamma = parsed.getVirtualModel().getFlexoConcept("Gamma");
+		for (String key : keys) {
+			gamma.addToKeyProperties(gamma.getDeclaredProperty(key));
+		}
 		compilationUnit.updateWith(parsed);
 		compilationUnit.getTypingSpace().resolveUnresolvedTypes();
 		checkReferences();
