@@ -657,8 +657,11 @@ cannot be loaded (`LinkageError`) is treated as an absent one: the unit gets the
 it used to prevent its whole folder from loading. In openflexo-ui, the controller of an adapter left out is ignored when a module is loaded (compiled, not
 tried in the application). Tests: `TestBrokenTechnologyAdapter` (flexo-foundation-test), `TestFMLUndeclaredModelSlot` (fml-lsp).
 
-**Not covered.** A class that cannot be loaded, written in a unit with its qualified name (`probe.Lib data;`) and not imported, still prevents that
-unit alone from loading: `JavaTypingSpace.resolveType` (connie) only expects an absent class.
+**Qualified Java types (2026-12-27).** With Connie 2.1.0 handling linkage failures in `JavaTypingSpace.resolveType`, a declaration such as
+`probe.Lib data;` without an import keeps its unresolved type. The unit loads and reports the cause on the type name.
+Validation searches for imports only for simple names. Looking up a qualified name again used to replace both diagnostics with an internal
+server error. The editor receives the linkage warning on the type and the unresolved-type error on the declaration. Other units stay usable.
+Tests include `TestCoreD126` (fml-parser), `TestQualifiedJavaType` (flexo-foundation-test) and `TestFMLQualifiedJavaType` (fml-lsp).
 
 ## Instantiation
 
