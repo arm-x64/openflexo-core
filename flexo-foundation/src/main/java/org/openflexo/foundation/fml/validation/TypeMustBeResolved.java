@@ -97,12 +97,16 @@ public abstract class TypeMustBeResolved<C extends FMLObject> extends Validation
 		}
 
 		private void findPotentialResolution(Type type, TypeMustBeResolved<C> rule) {
-			if (type instanceof UnresolvedType) {
-				UnresolvedType unresolvedType = (UnresolvedType) type;
-				List<Class<?>> foundClasses = getLoadedClassesInfo().search(unresolvedType.getUnresolvedTypeName());
+			if (type instanceof UnresolvedType unresolvedType) {
+				String name = unresolvedType.getUnresolvedTypeName();
+				// An import can only fix a simple name. Searching a qualified name would try to load the failing class again (CORE-D-126).
+				if (name.contains(".")) {
+					return;
+				}
+				List<Class<?>> foundClasses = getLoadedClassesInfo().search(name);
 				for (Class<?> c : foundClasses) {
 					getLoadedClassesInfo().registerClass(c);
-					if (c.getSimpleName().equals(unresolvedType.getUnresolvedTypeName())) {
+					if (c.getSimpleName().equals(name)) {
 						ImportClass<C> fixProposal = new ImportClass<>(rule, c);
 						addToFixProposals(fixProposal);
 					}
